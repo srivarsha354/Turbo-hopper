@@ -692,12 +692,16 @@ function drawHUD() {
   ctx.font = '14px system-ui, -apple-system, sans-serif';
   ctx.fillText(`Level ${currentLevel} — Objective: Reach ${levelGoal} pts`, 20, 46);
 
+  ctx.textAlign = 'center';
   if (currentLevel >= 2) {
     const secs = Math.max(0, Math.ceil(levelTimer));
     ctx.fillStyle = secs <= 10 ? '#f87171' : '#f8fafc';
     ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
     ctx.fillText(`Time: ${secs}s`, GAME_WIDTH / 2, 18);
+  } else {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Time: ∞', GAME_WIDTH / 2, 20);
   }
 
   // Boost meter (top-right)
