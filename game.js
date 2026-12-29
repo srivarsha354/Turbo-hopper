@@ -152,6 +152,8 @@ function startGame() {
   player.standingPlatform = null;
   player.boostEnergy = 50;
   player.boostActive = false;
+  keys.left = false;
+  keys.right = false;
   setupLevel1Layout();
   for (const token of tokens) {
     token.collected = false;
@@ -202,6 +204,8 @@ function nextLevel() {
   player.onGround = true;
   player.standingPlatform = null;
   player.boostActive = false;
+  keys.left = false;
+  keys.right = false;
 
   if (currentLevel === 2) {
     setupLevel2Layout();
@@ -500,6 +504,8 @@ function updateTokens() {
 
 function triggerGameOver(reason) {
   gameState = 'gameover';
+  keys.left = false;
+  keys.right = false;
   touchControls.classList.add('hidden');
   gameoverMessage.textContent = `${reason} Final Score: ${score}`;
   gameoverOverlay.classList.remove('hidden');
