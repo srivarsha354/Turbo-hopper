@@ -37,7 +37,8 @@ body {
   max-height: 100%;
 }
 
-#ui-overlay {
+#ui-overlay,
+#level-complete-overlay {
   position: absolute;
   inset: 0;
   display: flex;
@@ -47,7 +48,8 @@ body {
   pointer-events: auto;
 }
 
-#ui-overlay.hidden {
+#ui-overlay.hidden,
+#level-complete-overlay.hidden {
   display: none;
 }
 
@@ -117,7 +119,8 @@ body {
   color: #f8fafc;
 }
 
-#start-btn {
+#start-btn,
+#next-level-btn {
   width: 100%;
   padding: 12px 24px;
   font-size: 1.05rem;
@@ -130,11 +133,13 @@ body {
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 
-#start-btn:hover {
+#start-btn:hover,
+#next-level-btn:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
 }
 
-#start-btn:active {
+#start-btn:active,
+#next-level-btn:active {
   transform: translateY(1px);
 }

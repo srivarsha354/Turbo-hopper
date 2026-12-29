@@ -2,15 +2,20 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const uiOverlay = document.getElementById('ui-overlay');
 const startBtn = document.getElementById('start-btn');
+const levelCompleteOverlay = document.getElementById('level-complete-overlay');
+const completeMessage = document.getElementById('complete-message');
+const nextLevelBtn = document.getElementById('next-level-btn');
 
 // Logical game resolution (16:9)
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const GROUND_Y = GAME_HEIGHT - 80;
 
-let gameState = 'menu'; // 'menu' | 'playing'
+let gameState = 'menu'; // 'menu' | 'playing' | 'levelComplete'
 let bgOffset = 0;
 let score = 0;
+let currentLevel = 1;
+let levelGoal = 60;
 
 const clouds = [
   { x: 120, y: 90, r: 28, speed: 18 },
@@ -102,6 +107,8 @@ resizeCanvas();
 function startGame() {
   if (gameState === 'playing') return;
   score = 0;
+  currentLevel = 1;
+  levelGoal = 60;
   player.boostEnergy = 50;
   player.boostActive = false;
   for (const token of tokens) {
@@ -109,7 +116,30 @@ function startGame() {
   }
   gameState = 'playing';
   uiOverlay.classList.add('hidden');
+  levelCompleteOverlay.classList.add('hidden');
 }
+
+function nextLevel() {
+  currentLevel += 1;
+  levelGoal = score + 60;
+  player.x = 60;
+  player.y = GROUND_Y - player.height;
+  player.vx = 0;
+  player.vy = 0;
+  player.onGround = true;
+  player.standingPlatform = null;
+  player.boostActive = false;
+  for (const plat of platforms) {
+    plat.speed *= 1.15;
+  }
+  for (const token of tokens) {
+    token.collected = false;
+  }
+  gameState = 'playing';
+  levelCompleteOverlay.classList.add('hidden');
+}
+
+nextLevelBtn.addEventListener('click', nextLevel);
 
 function spawnDust(x, y, count, spread = 90) {
   for (let i = 0; i < count; i++) {
@@ -338,6 +368,13 @@ function updateTokens() {
       token.collected = false;
     }
   }
+
+  // Check level objective completion
+  if (score >= levelGoal) {
+    gameState = 'levelComplete';
+    completeMessage.textContent = `Level ${currentLevel} cleared with ${score} points!`;
+    levelCompleteOverlay.classList.remove('hidden');
+  }
 }
 
 function checkHazards() {
@@ -551,7 +588,11 @@ function drawHUD() {
   ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(`Score: ${score}`, 20, 18);
+  ctx.fillText(`Score: ${score} / ${levelGoal}`, 20, 18);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '14px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`Level ${currentLevel} — Objective: Reach ${levelGoal} pts`, 20, 46);
 
   // Boost meter (top-right)
   const barW = 160;
