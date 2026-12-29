@@ -23,7 +23,10 @@ const player = {
   y: GROUND_Y - 48,
   width: 42,
   height: 48,
+  vx: 0,
   vy: 0,
+  speed: 340,
+  facing: 1,
   gravity: 1900,
   jumpForce: -680,
   maxJumps: 2,
@@ -32,6 +35,11 @@ const player = {
   animTime: 0,
   squashX: 1,
   squashY: 1,
+};
+
+const keys = {
+  left: false,
+  right: false,
 };
 
 function resizeCanvas() {
@@ -81,9 +89,25 @@ window.addEventListener('keydown', (e) => {
     startGame();
     return;
   }
-  if (gameState === 'playing' && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW')) {
-    e.preventDefault();
-    jump();
+  if (gameState === 'playing') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      keys.left = true;
+    }
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      keys.right = true;
+    }
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      jump();
+    }
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+    keys.left = false;
+  }
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+    keys.right = false;
   }
 });
 canvas.addEventListener('pointerdown', () => {
@@ -96,6 +120,13 @@ function updatePlayer(dt) {
   player.animTime += dt;
 
   if (gameState === 'playing') {
+    const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    player.vx = moveDir * player.speed;
+    if (moveDir !== 0) {
+      player.facing = moveDir;
+    }
+    player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x + player.vx * dt));
+
     player.vy += player.gravity * dt;
     player.y += player.vy * dt;
 
@@ -187,7 +218,7 @@ function drawPlayer() {
 
   ctx.save();
   ctx.translate(cx, bottomY);
-  ctx.scale(scaleX, scaleY);
+  ctx.scale(scaleX * player.facing, scaleY);
 
   // Turbo thruster flame when jumping
   if (!player.onGround) {
