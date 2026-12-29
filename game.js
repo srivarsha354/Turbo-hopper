@@ -52,11 +52,11 @@ const player = {
 const dustParticles = [];
 
 const platforms = [
-  { baseX: 110, baseY: GROUND_Y - 105, x: 110, y: GROUND_Y - 105, width: 150, height: 14, dx: 50, dy: 0, speed: 0.8, phase: 0, deltaX: 0, deltaY: 0 },
-  { baseX: 340, baseY: GROUND_Y - 185, x: 340, y: GROUND_Y - 185, width: 170, height: 14, dx: 0, dy: 35, speed: 0.9, phase: 1.2, deltaX: 0, deltaY: 0 },
-  { baseX: 590, baseY: GROUND_Y - 135, x: 590, y: GROUND_Y - 135, width: 150, height: 14, dx: 60, dy: 20, speed: 0.7, phase: 2.4, deltaX: 0, deltaY: 0 },
-  { baseX: 760, baseY: GROUND_Y - 245, x: 760, y: GROUND_Y - 245, width: 140, height: 14, dx: 40, dy: 0, speed: 1.0, phase: 0.7, deltaX: 0, deltaY: 0 },
-  { baseX: 130, baseY: GROUND_Y - 270, x: 130, y: GROUND_Y - 270, width: 130, height: 14, dx: 0, dy: 30, speed: 0.75, phase: 3.1, deltaX: 0, deltaY: 0 },
+  { baseX: 110, baseY: GROUND_Y - 105, x: 110, y: GROUND_Y - 105, baseWidth: 150, width: 150, widthOsc: 0, height: 14, dx: 50, dy: 0, speed: 0.8, phase: 0, deltaX: 0, deltaY: 0 },
+  { baseX: 340, baseY: GROUND_Y - 185, x: 340, y: GROUND_Y - 185, baseWidth: 170, width: 170, widthOsc: 0, height: 14, dx: 0, dy: 35, speed: 0.9, phase: 1.2, deltaX: 0, deltaY: 0 },
+  { baseX: 590, baseY: GROUND_Y - 135, x: 590, y: GROUND_Y - 135, baseWidth: 150, width: 150, widthOsc: 0, height: 14, dx: 60, dy: 20, speed: 0.7, phase: 2.4, deltaX: 0, deltaY: 0 },
+  { baseX: 760, baseY: GROUND_Y - 245, x: 760, y: GROUND_Y - 245, baseWidth: 140, width: 140, widthOsc: 0, height: 14, dx: 40, dy: 0, speed: 1.0, phase: 0.7, deltaX: 0, deltaY: 0 },
+  { baseX: 130, baseY: GROUND_Y - 270, x: 130, y: GROUND_Y - 270, baseWidth: 130, width: 130, widthOsc: 0, height: 14, dx: 0, dy: 30, speed: 0.75, phase: 3.1, deltaX: 0, deltaY: 0 },
 ];
 
 const hazards = [
@@ -121,7 +121,7 @@ function startGame() {
 
 function nextLevel() {
   currentLevel += 1;
-  levelGoal = score + 60;
+  levelGoal = score + 60 * currentLevel;
   player.x = 60;
   player.y = GROUND_Y - player.height;
   player.vx = 0;
@@ -129,9 +129,25 @@ function nextLevel() {
   player.onGround = true;
   player.standingPlatform = null;
   player.boostActive = false;
+
+  // Harder level: faster platforms and shifting geometry (expanding/contracting widths)
   for (const plat of platforms) {
-    plat.speed *= 1.15;
+    plat.speed *= 1.5;
+    plat.dx *= 1.25;
+    plat.dy *= 1.25;
+    plat.widthOsc = Math.min(40, 20 + currentLevel * 6);
   }
+
+  // Add an extra ground hazard on harder levels
+  if (hazards.length < 6) {
+    hazards.push({
+      x: 190 + hazards.length * 140,
+      y: GROUND_Y - 26,
+      width: 38,
+      height: 26,
+    });
+  }
+
   for (const token of tokens) {
     token.collected = false;
   }
@@ -332,6 +348,7 @@ function updatePlatforms(dt) {
   for (const plat of platforms) {
     const prevX = plat.x;
     const prevY = plat.y;
+    plat.width = plat.baseWidth + Math.sin(platformTime * plat.speed * 1.4 + plat.phase) * plat.widthOsc;
     plat.x = plat.baseX + Math.sin(platformTime * plat.speed + plat.phase) * plat.dx;
     plat.y = plat.baseY + Math.cos(platformTime * plat.speed + plat.phase) * plat.dy;
     plat.deltaX = plat.x - prevX;
