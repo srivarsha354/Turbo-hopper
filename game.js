@@ -33,6 +33,7 @@ const player = {
   maxJumps: 2,
   jumpsLeft: 2,
   onGround: true,
+  standingPlatform: null,
   coyoteTimer: 0,
   jumpBufferTimer: 0,
   animTime: 0,
@@ -43,11 +44,11 @@ const player = {
 const dustParticles = [];
 
 const platforms = [
-  { x: 110, y: GROUND_Y - 105, width: 150, height: 14 },
-  { x: 340, y: GROUND_Y - 185, width: 170, height: 14 },
-  { x: 590, y: GROUND_Y - 135, width: 150, height: 14 },
-  { x: 760, y: GROUND_Y - 245, width: 140, height: 14 },
-  { x: 130, y: GROUND_Y - 270, width: 130, height: 14 },
+  { baseX: 110, baseY: GROUND_Y - 105, x: 110, y: GROUND_Y - 105, width: 150, height: 14, dx: 60, dy: 0, speed: 1.6, phase: 0, deltaX: 0, deltaY: 0 },
+  { baseX: 340, baseY: GROUND_Y - 185, x: 340, y: GROUND_Y - 185, width: 170, height: 14, dx: 0, dy: 45, speed: 1.8, phase: 1.2, deltaX: 0, deltaY: 0 },
+  { baseX: 590, baseY: GROUND_Y - 135, x: 590, y: GROUND_Y - 135, width: 150, height: 14, dx: 75, dy: 25, speed: 1.4, phase: 2.4, deltaX: 0, deltaY: 0 },
+  { baseX: 760, baseY: GROUND_Y - 245, x: 760, y: GROUND_Y - 245, width: 140, height: 14, dx: 45, dy: 0, speed: 2.0, phase: 0.7, deltaX: 0, deltaY: 0 },
+  { baseX: 130, baseY: GROUND_Y - 270, x: 130, y: GROUND_Y - 270, width: 130, height: 14, dx: 0, dy: 40, speed: 1.5, phase: 3.1, deltaX: 0, deltaY: 0 },
 ];
 
 const keys = {
@@ -167,6 +168,12 @@ function updatePlayer(dt) {
   player.animTime += dt;
 
   if (gameState === 'playing') {
+    // Carry player with moving platform they are standing on
+    if (player.onGround && player.standingPlatform) {
+      player.x += player.standingPlatform.deltaX;
+      player.y += player.standingPlatform.deltaY;
+    }
+
     const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     player.vx = moveDir * player.speed;
     if (moveDir !== 0) {
@@ -187,14 +194,16 @@ function updatePlayer(dt) {
     player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
 
     let landedY = null;
+    let landedPlatform = null;
 
     // Check one-way platform landings when falling
     if (player.vy >= 0) {
       const newBottom = player.y + player.height;
       for (const plat of platforms) {
         const horizOverlap = player.x + player.width > plat.x + 4 && player.x < plat.x + plat.width - 4;
-        if (horizOverlap && prevBottom <= plat.y + 4 && newBottom >= plat.y) {
+        if (horizOverlap && prevBottom <= plat.y + Math.max(6, Math.abs(plat.deltaY) + 4) && newBottom >= plat.y) {
           landedY = plat.y;
+          landedPlatform = plat;
           break;
         }
       }
@@ -203,6 +212,7 @@ function updatePlayer(dt) {
     // Check ground landing
     if (player.y + player.height >= GROUND_Y) {
       landedY = GROUND_Y;
+      landedPlatform = null;
     }
 
     if (landedY !== null) {
@@ -215,6 +225,7 @@ function updatePlayer(dt) {
       player.y = landedY - player.height;
       player.vy = 0;
       player.onGround = true;
+      player.standingPlatform = landedPlatform;
       player.jumpsLeft = player.maxJumps;
 
       if (player.jumpBufferTimer > 0) {
@@ -222,6 +233,7 @@ function updatePlayer(dt) {
       }
     } else {
       player.onGround = false;
+      player.standingPlatform = null;
     }
   }
 
@@ -242,6 +254,20 @@ function updatePlayer(dt) {
   player.squashY += (1 - player.squashY) * Math.min(1, 12 * dt);
 }
 
+let platformTime = 0;
+
+function updatePlatforms(dt) {
+  platformTime += dt;
+  for (const plat of platforms) {
+    const prevX = plat.x;
+    const prevY = plat.y;
+    plat.x = plat.baseX + Math.sin(platformTime * plat.speed + plat.phase) * plat.dx;
+    plat.y = plat.baseY + Math.cos(platformTime * plat.speed + plat.phase) * plat.dy;
+    plat.deltaX = plat.x - prevX;
+    plat.deltaY = plat.y - prevY;
+  }
+}
+
 function update(dt) {
   bgOffset = (bgOffset + 120 * dt) % 64;
 
@@ -252,6 +278,7 @@ function update(dt) {
     }
   }
 
+  updatePlatforms(dt);
   updatePlayer(dt);
 }
 
