@@ -5,11 +5,18 @@ const startBtn = document.getElementById('start-btn');
 const levelCompleteOverlay = document.getElementById('level-complete-overlay');
 const completeMessage = document.getElementById('complete-message');
 const nextLevelBtn = document.getElementById('next-level-btn');
+const victoryOverlay = document.getElementById('victory-overlay');
+const victoryMessage = document.getElementById('victory-message');
+const victoryRestartBtn = document.getElementById('victory-restart-btn');
+const gameoverOverlay = document.getElementById('gameover-overlay');
+const gameoverMessage = document.getElementById('gameover-message');
+const gameoverRestartBtn = document.getElementById('gameover-restart-btn');
 
 // Logical game resolution (16:9)
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const GROUND_Y = GAME_HEIGHT - 80;
+const MAX_LEVEL = 2;
 
 let gameState = 'menu'; // 'menu' | 'playing' | 'levelComplete'
 let bgOffset = 0;
@@ -106,6 +113,25 @@ function resizeCanvas() {
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
 
+function setupLevel1Layout() {
+  const layout = [
+    { baseX: 110, baseY: GROUND_Y - 105, baseWidth: 150, widthOsc: 0, dx: 50, dy: 0, speed: 0.8, phase: 0 },
+    { baseX: 340, baseY: GROUND_Y - 185, baseWidth: 170, widthOsc: 0, dx: 0, dy: 35, speed: 0.9, phase: 1.2 },
+    { baseX: 590, baseY: GROUND_Y - 135, baseWidth: 150, widthOsc: 0, dx: 60, dy: 20, speed: 0.7, phase: 2.4 },
+    { baseX: 760, baseY: GROUND_Y - 245, baseWidth: 140, widthOsc: 0, dx: 40, dy: 0, speed: 1.0, phase: 0.7 },
+    { baseX: 130, baseY: GROUND_Y - 270, baseWidth: 130, widthOsc: 0, dx: 0, dy: 30, speed: 0.75, phase: 3.1 },
+  ];
+  platforms.forEach((plat, i) => {
+    Object.assign(plat, layout[i], { x: layout[i].baseX, y: layout[i].baseY, width: layout[i].baseWidth, deltaX: 0, deltaY: 0 });
+  });
+  hazards.length = 0;
+  hazards.push(
+    { baseX: 290, baseY: GROUND_Y - 22, x: 290, y: GROUND_Y - 22, width: 34, height: 22, dx: 0, speed: 0, phase: 0 },
+    { baseX: 560, baseY: GROUND_Y - 22, x: 560, y: GROUND_Y - 22, width: 34, height: 22, dx: 0, speed: 0, phase: 0 },
+    { baseX: 790, baseY: GROUND_Y - 22, x: 790, y: GROUND_Y - 22, width: 34, height: 22, dx: 0, speed: 0, phase: 0 }
+  );
+}
+
 function startGame() {
   if (gameState === 'playing') return;
   score = 0;
@@ -113,15 +139,27 @@ function startGame() {
   currentLevel = 1;
   levelGoal = 60;
   levelTimer = 0;
+  player.x = 160;
+  player.y = GROUND_Y - player.height;
+  player.vx = 0;
+  player.vy = 0;
+  player.onGround = true;
+  player.standingPlatform = null;
   player.boostEnergy = 50;
   player.boostActive = false;
+  setupLevel1Layout();
   for (const token of tokens) {
     token.collected = false;
   }
   gameState = 'playing';
   uiOverlay.classList.add('hidden');
   levelCompleteOverlay.classList.add('hidden');
+  victoryOverlay.classList.add('hidden');
+  gameoverOverlay.classList.add('hidden');
 }
+
+victoryRestartBtn.addEventListener('click', startGame);
+gameoverRestartBtn.addEventListener('click', startGame);
 
 function setupLevel2Layout() {
   const layout = [
@@ -408,10 +446,22 @@ function updateTokens() {
 
   // Check level objective completion
   if (score >= levelGoal) {
-    gameState = 'levelComplete';
-    completeMessage.textContent = `Level ${currentLevel} cleared with ${score} points!`;
-    levelCompleteOverlay.classList.remove('hidden');
+    if (currentLevel >= MAX_LEVEL) {
+      gameState = 'victory';
+      victoryMessage.textContent = `You cleared all ${MAX_LEVEL} levels with ${score} points!`;
+      victoryOverlay.classList.remove('hidden');
+    } else {
+      gameState = 'levelComplete';
+      completeMessage.textContent = `Level ${currentLevel} cleared with ${score} points!`;
+      levelCompleteOverlay.classList.remove('hidden');
+    }
   }
+}
+
+function triggerGameOver(reason) {
+  gameState = 'gameover';
+  gameoverMessage.textContent = `${reason} Final Score: ${score}`;
+  gameoverOverlay.classList.remove('hidden');
 }
 
 function checkHazards() {
@@ -425,13 +475,7 @@ function checkHazards() {
       player.y + pad < h.y + h.height;
     if (hit) {
       spawnDust(player.x + player.width / 2, player.y + player.height / 2, 10, 140);
-      player.x = 60;
-      player.y = GROUND_Y - player.height;
-      player.vx = 0;
-      player.vy = 0;
-      player.onGround = true;
-      player.standingPlatform = null;
-      player.boostActive = false;
+      triggerGameOver('You hit a hazard!');
       break;
     }
   }
@@ -458,18 +502,8 @@ function update(dt) {
   if (gameState === 'playing' && currentLevel >= 2) {
     levelTimer -= dt;
     if (levelTimer <= 0) {
-      levelTimer = 45;
-      score = levelStartScore;
-      player.x = 60;
-      player.y = GROUND_Y - player.height;
-      player.vx = 0;
-      player.vy = 0;
-      player.onGround = true;
-      player.standingPlatform = null;
-      player.boostActive = false;
-      for (const token of tokens) {
-        token.collected = false;
-      }
+      levelTimer = 0;
+      triggerGameOver("Time's up!");
     }
   }
 

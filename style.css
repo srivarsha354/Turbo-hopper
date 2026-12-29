@@ -38,7 +38,9 @@ body {
 }
 
 #ui-overlay,
-#level-complete-overlay {
+#level-complete-overlay,
+#victory-overlay,
+#gameover-overlay {
   position: absolute;
   inset: 0;
   display: flex;
@@ -49,7 +51,9 @@ body {
 }
 
 #ui-overlay.hidden,
-#level-complete-overlay.hidden {
+#level-complete-overlay.hidden,
+#victory-overlay.hidden,
+#gameover-overlay.hidden {
   display: none;
 }
 
@@ -120,7 +124,9 @@ body {
 }
 
 #start-btn,
-#next-level-btn {
+#next-level-btn,
+#victory-restart-btn,
+#gameover-restart-btn {
   width: 100%;
   padding: 12px 24px;
   font-size: 1.05rem;
@@ -134,12 +140,16 @@ body {
 }
 
 #start-btn:hover,
-#next-level-btn:hover {
+#next-level-btn:hover,
+#victory-restart-btn:hover,
+#gameover-restart-btn:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
 }
 
 #start-btn:active,
-#next-level-btn:active {
+#next-level-btn:active,
+#victory-restart-btn:active,
+#gameover-restart-btn:active {
   transform: translateY(1px);
 }
