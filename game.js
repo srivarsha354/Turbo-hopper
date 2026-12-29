@@ -40,6 +40,8 @@ const player = {
   animTime: 0,
   squashX: 1,
   squashY: 1,
+  boostEnergy: 50,
+  boostActive: false,
 };
 
 const dustParticles = [];
@@ -94,6 +96,8 @@ resizeCanvas();
 function startGame() {
   if (gameState === 'playing') return;
   score = 0;
+  player.boostEnergy = 50;
+  player.boostActive = false;
   for (const token of tokens) {
     token.collected = false;
   }
@@ -116,7 +120,8 @@ function spawnDust(x, y, count, spread = 90) {
 }
 
 function executeJump() {
-  player.vy = player.jumpForce;
+  const jumpMultiplier = player.boostActive ? 1.22 : 1;
+  player.vy = player.jumpForce * jumpMultiplier;
   player.onGround = false;
   player.coyoteTimer = 0;
   player.jumpBufferTimer = 0;
@@ -156,6 +161,11 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault();
       requestJump();
     }
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') && !e.repeat) {
+      if (!player.boostActive && player.boostEnergy >= 30) {
+        player.boostActive = true;
+      }
+    }
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -182,6 +192,14 @@ function updatePlayer(dt) {
   player.animTime += dt;
 
   if (gameState === 'playing') {
+    if (player.boostActive) {
+      player.boostEnergy -= 25 * dt;
+      if (player.boostEnergy <= 0) {
+        player.boostEnergy = 0;
+        player.boostActive = false;
+      }
+    }
+
     // Carry player with moving platform they are standing on
     if (player.onGround && player.standingPlatform) {
       player.x += player.standingPlatform.deltaX;
@@ -189,7 +207,8 @@ function updatePlayer(dt) {
     }
 
     const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    player.vx = moveDir * player.speed;
+    const activeSpeed = player.boostActive ? player.speed * 1.45 : player.speed;
+    player.vx = moveDir * activeSpeed;
     if (moveDir !== 0) {
       player.facing = moveDir;
     }
@@ -301,6 +320,7 @@ function updateTokens() {
     if (dx * dx + dy * dy <= token.radius * token.radius) {
       token.collected = true;
       score += 10;
+      player.boostEnergy = Math.min(100, player.boostEnergy + 25);
       spawnDust(token.x, bobY, 8, 120);
       remaining -= 1;
     }
@@ -412,7 +432,13 @@ function drawPlayer() {
   // Body
   const w = player.width;
   const h = player.height;
-  ctx.fillStyle = '#38bdf8';
+  if (player.boostActive) {
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.32)';
+    ctx.beginPath();
+    ctx.roundRect(-w / 2 - 5, -h + idleBob - 5, w + 10, h + 10, 14);
+    ctx.fill();
+  }
+  ctx.fillStyle = player.boostActive ? '#f472b6' : '#38bdf8';
   ctx.beginPath();
   ctx.roundRect(-w / 2, -h + idleBob, w, h, 10);
   ctx.fill();
@@ -496,6 +522,37 @@ function drawHUD() {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(`Score: ${score}`, 20, 18);
+
+  // Boost meter (top-right)
+  const barW = 160;
+  const barH = 14;
+  const barX = GAME_WIDTH - barW - 20;
+  const barY = 22;
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, barH, 7);
+  ctx.fill();
+
+  const fillW = (player.boostEnergy / 100) * barW;
+  if (fillW > 0) {
+    ctx.fillStyle = player.boostActive ? '#f472b6' : '#22d3ee';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, fillW, barH, 7);
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, barH, 7);
+  ctx.stroke();
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+  const label = player.boostActive ? 'BOOSTING!' : player.boostEnergy >= 30 ? 'BOOST [Shift]' : 'BOOST';
+  ctx.fillText(label, GAME_WIDTH - 20, barY + barH + 6);
 }
 
 function draw() {
