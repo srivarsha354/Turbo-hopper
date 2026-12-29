@@ -42,6 +42,14 @@ const player = {
 
 const dustParticles = [];
 
+const platforms = [
+  { x: 110, y: GROUND_Y - 105, width: 150, height: 14 },
+  { x: 340, y: GROUND_Y - 185, width: 170, height: 14 },
+  { x: 590, y: GROUND_Y - 135, width: 150, height: 14 },
+  { x: 760, y: GROUND_Y - 245, width: 140, height: 14 },
+  { x: 130, y: GROUND_Y - 270, width: 130, height: 14 },
+];
+
 const keys = {
   left: false,
   right: false,
@@ -100,7 +108,7 @@ function executeJump() {
   player.jumpsLeft -= 1;
   player.squashX = 0.8;
   player.squashY = 1.24;
-  spawnDust(player.x + player.width / 2, GROUND_Y, 5, 70);
+  spawnDust(player.x + player.width / 2, player.y + player.height, 5, 70);
 }
 
 function requestJump() {
@@ -166,6 +174,7 @@ function updatePlayer(dt) {
     }
     player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x + player.vx * dt));
 
+    const prevBottom = player.y + player.height;
     const activeGravity = player.vy > 0 ? player.gravity * player.fallGravityMultiplier : player.gravity;
     player.vy += activeGravity * dt;
     player.y += player.vy * dt;
@@ -177,14 +186,33 @@ function updatePlayer(dt) {
     }
     player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
 
+    let landedY = null;
+
+    // Check one-way platform landings when falling
+    if (player.vy >= 0) {
+      const newBottom = player.y + player.height;
+      for (const plat of platforms) {
+        const horizOverlap = player.x + player.width > plat.x + 4 && player.x < plat.x + plat.width - 4;
+        if (horizOverlap && prevBottom <= plat.y + 4 && newBottom >= plat.y) {
+          landedY = plat.y;
+          break;
+        }
+      }
+    }
+
+    // Check ground landing
     if (player.y + player.height >= GROUND_Y) {
+      landedY = GROUND_Y;
+    }
+
+    if (landedY !== null) {
       if (!player.onGround) {
         const impact = Math.min(1, player.vy / 900);
         player.squashX = 1 + 0.32 * impact;
         player.squashY = 1 - 0.28 * impact;
-        spawnDust(player.x + player.width / 2, GROUND_Y, Math.round(4 + impact * 6), 110);
+        spawnDust(player.x + player.width / 2, landedY, Math.round(4 + impact * 6), 110);
       }
-      player.y = GROUND_Y - player.height;
+      player.y = landedY - player.height;
       player.vy = 0;
       player.onGround = true;
       player.jumpsLeft = player.maxJumps;
@@ -345,8 +373,25 @@ function drawDust() {
   }
 }
 
+function drawPlatforms() {
+  for (const plat of platforms) {
+    // Platform body
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.roundRect(plat.x, plat.y, plat.width, plat.height, 6);
+    ctx.fill();
+
+    // Glowing top edge
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.roundRect(plat.x, plat.y, plat.width, 4, [6, 6, 0, 0]);
+    ctx.fill();
+  }
+}
+
 function draw() {
   drawBackground();
+  drawPlatforms();
   drawDust();
   drawPlayer();
 }
