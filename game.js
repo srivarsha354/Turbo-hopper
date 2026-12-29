@@ -11,6 +11,11 @@ const victoryRestartBtn = document.getElementById('victory-restart-btn');
 const gameoverOverlay = document.getElementById('gameover-overlay');
 const gameoverMessage = document.getElementById('gameover-message');
 const gameoverRestartBtn = document.getElementById('gameover-restart-btn');
+const touchControls = document.getElementById('touch-controls');
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
+const btnJump = document.getElementById('btn-jump');
+const btnBoost = document.getElementById('btn-boost');
 
 // Logical game resolution (16:9)
 const GAME_WIDTH = 960;
@@ -156,6 +161,7 @@ function startGame() {
   levelCompleteOverlay.classList.add('hidden');
   victoryOverlay.classList.add('hidden');
   gameoverOverlay.classList.add('hidden');
+  touchControls.classList.remove('hidden');
 }
 
 victoryRestartBtn.addEventListener('click', startGame);
@@ -211,7 +217,40 @@ function nextLevel() {
   }
   gameState = 'playing';
   levelCompleteOverlay.classList.add('hidden');
+  touchControls.classList.remove('hidden');
 }
+
+// Touch button controls
+function bindHoldButton(btn, keyName) {
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    keys[keyName] = true;
+  });
+  const release = () => {
+    keys[keyName] = false;
+  };
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointerleave', release);
+  btn.addEventListener('pointercancel', release);
+}
+
+bindHoldButton(btnLeft, 'left');
+bindHoldButton(btnRight, 'right');
+
+btnJump.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (gameState === 'playing') requestJump();
+});
+btnJump.addEventListener('pointerup', () => {
+  if (player.vy < -180) player.vy *= 0.5;
+});
+
+btnBoost.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (gameState === 'playing' && !player.boostActive && player.boostEnergy >= 30) {
+    player.boostActive = true;
+  }
+});
 
 nextLevelBtn.addEventListener('click', nextLevel);
 
@@ -446,6 +485,7 @@ function updateTokens() {
 
   // Check level objective completion
   if (score >= levelGoal) {
+    touchControls.classList.add('hidden');
     if (currentLevel >= MAX_LEVEL) {
       gameState = 'victory';
       victoryMessage.textContent = `You cleared all ${MAX_LEVEL} levels with ${score} points!`;
@@ -460,6 +500,7 @@ function updateTokens() {
 
 function triggerGameOver(reason) {
   gameState = 'gameover';
+  touchControls.classList.add('hidden');
   gameoverMessage.textContent = `${reason} Final Score: ${score}`;
   gameoverOverlay.classList.remove('hidden');
 }

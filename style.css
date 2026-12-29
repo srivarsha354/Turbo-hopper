@@ -153,3 +153,58 @@ body {
 #gameover-restart-btn:active {
   transform: translateY(1px);
 }
+
+#touch-controls {
+  position: absolute;
+  bottom: 20px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 5;
+}
+
+#touch-controls.hidden {
+  display: none;
+}
+
+.touch-group {
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.touch-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.65);
+  color: #f8fafc;
+  font-size: 1.25rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.08s ease, background 0.1s ease;
+}
+
+.touch-btn:active {
+  transform: scale(0.92);
+  background: rgba(56, 189, 248, 0.35);
+}
+
+.touch-boost {
+  border-color: rgba(244, 114, 182, 0.6);
+  color: #f472b6;
+}
+
+.touch-jump {
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #38bdf8;
+}
