@@ -18,6 +18,22 @@ const clouds = [
   { x: 860, y: 75, r: 32, speed: 15 },
 ];
 
+const player = {
+  x: 160,
+  y: GROUND_Y - 48,
+  width: 42,
+  height: 48,
+  vy: 0,
+  gravity: 1900,
+  jumpForce: -680,
+  maxJumps: 2,
+  jumpsLeft: 2,
+  onGround: true,
+  animTime: 0,
+  squashX: 1,
+  squashY: 1,
+};
+
 function resizeCanvas() {
   const container = document.getElementById('game-container');
   const style = getComputedStyle(container);
@@ -49,15 +65,56 @@ function startGame() {
   uiOverlay.classList.add('hidden');
 }
 
+function jump() {
+  if (gameState !== 'playing' || player.jumpsLeft <= 0) return;
+  player.vy = player.jumpForce;
+  player.onGround = false;
+  player.jumpsLeft -= 1;
+  player.squashX = 0.82;
+  player.squashY = 1.22;
+}
+
 startBtn.addEventListener('click', startGame);
 window.addEventListener('keydown', (e) => {
   if (gameState === 'menu' && (e.code === 'Space' || e.code === 'Enter')) {
     e.preventDefault();
     startGame();
+    return;
   }
+  if (gameState === 'playing' && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW')) {
+    e.preventDefault();
+    jump();
+  }
+});
+canvas.addEventListener('pointerdown', () => {
+  if (gameState === 'playing') jump();
 });
 
 let lastTime = 0;
+
+function updatePlayer(dt) {
+  player.animTime += dt;
+
+  if (gameState === 'playing') {
+    player.vy += player.gravity * dt;
+    player.y += player.vy * dt;
+
+    if (player.y + player.height >= GROUND_Y) {
+      if (!player.onGround) {
+        player.squashX = 1.2;
+        player.squashY = 0.82;
+      }
+      player.y = GROUND_Y - player.height;
+      player.vy = 0;
+      player.onGround = true;
+      player.jumpsLeft = player.maxJumps;
+    }
+  }
+
+  // Smoothly return squash/stretch to normal
+  player.squashX += (1 - player.squashX) * Math.min(1, 12 * dt);
+  player.squashY += (1 - player.squashY) * Math.min(1, 12 * dt);
+}
 
 function update(dt) {
   bgOffset = (bgOffset + 120 * dt) % 64;
@@ -68,6 +125,8 @@ function update(dt) {
       cloud.x = GAME_WIDTH + cloud.r * 2;
     }
   }
+
+  updatePlayer(dt);
 }
 
 function drawBackground() {
@@ -114,8 +173,73 @@ function drawBackground() {
   }
 }
 
+function drawPlayer() {
+  const cx = player.x + player.width / 2;
+  const bottomY = player.y + player.height;
+
+  // Idle breathing bob when on ground
+  const idleBob = player.onGround ? Math.sin(player.animTime * 6) * 2.5 : 0;
+  const idleScaleY = player.onGround ? 1 + Math.sin(player.animTime * 6) * 0.03 : 1;
+  const idleScaleX = player.onGround ? 1 - Math.sin(player.animTime * 6) * 0.02 : 1;
+
+  const scaleX = player.squashX * idleScaleX;
+  const scaleY = player.squashY * idleScaleY;
+
+  ctx.save();
+  ctx.translate(cx, bottomY);
+  ctx.scale(scaleX, scaleY);
+
+  // Turbo thruster flame when jumping
+  if (!player.onGround) {
+    const flameH = 12 + Math.sin(player.animTime * 40) * 5;
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(-10, 0);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(0, flameH);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.lineTo(5, 0);
+    ctx.lineTo(0, flameH * 0.6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Body
+  const w = player.width;
+  const h = player.height;
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h + idleBob, w, h, 10);
+  ctx.fill();
+
+  // Visor
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 8, -h + 10 + idleBob, w - 12, 14, 5);
+  ctx.fill();
+
+  // Glowing eye (blinks briefly every ~3.5s when idle)
+  const isBlinking = player.onGround && (player.animTime % 3.5) > 3.35;
+  ctx.fillStyle = '#22d3ee';
+  if (isBlinking) {
+    ctx.fillRect(2, -h + 16 + idleBob, 10, 2);
+  } else {
+    ctx.beginPath();
+    ctx.arc(8, -h + 17 + idleBob, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 function draw() {
   drawBackground();
+  drawPlayer();
 }
 
 function gameLoop(timestamp) {
