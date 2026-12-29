@@ -10,6 +10,7 @@ const GROUND_Y = GAME_HEIGHT - 80;
 
 let gameState = 'menu'; // 'menu' | 'playing'
 let bgOffset = 0;
+let score = 0;
 
 const clouds = [
   { x: 120, y: 90, r: 28, speed: 18 },
@@ -51,6 +52,15 @@ const platforms = [
   { baseX: 130, baseY: GROUND_Y - 270, x: 130, y: GROUND_Y - 270, width: 130, height: 14, dx: 0, dy: 40, speed: 1.5, phase: 3.1, deltaX: 0, deltaY: 0 },
 ];
 
+const tokens = [
+  { x: 185, y: GROUND_Y - 145, radius: 11, collected: false, phase: 0 },
+  { x: 425, y: GROUND_Y - 230, radius: 11, collected: false, phase: 1.1 },
+  { x: 665, y: GROUND_Y - 180, radius: 11, collected: false, phase: 2.2 },
+  { x: 830, y: GROUND_Y - 290, radius: 11, collected: false, phase: 3.3 },
+  { x: 195, y: GROUND_Y - 315, radius: 11, collected: false, phase: 4.4 },
+  { x: 480, y: GROUND_Y - 40, radius: 11, collected: false, phase: 5.5 },
+];
+
 const keys = {
   left: false,
   right: false,
@@ -83,6 +93,10 @@ resizeCanvas();
 
 function startGame() {
   if (gameState === 'playing') return;
+  score = 0;
+  for (const token of tokens) {
+    token.collected = false;
+  }
   gameState = 'playing';
   uiOverlay.classList.add('hidden');
 }
@@ -270,6 +284,36 @@ function updatePlatforms(dt) {
   }
 }
 
+function updateTokens() {
+  if (gameState !== 'playing') return;
+
+  let remaining = 0;
+  for (const token of tokens) {
+    if (token.collected) continue;
+    remaining += 1;
+
+    const bobY = token.y + Math.sin(platformTime * 3 + token.phase) * 5;
+    const closestX = Math.max(player.x, Math.min(token.x, player.x + player.width));
+    const closestY = Math.max(player.y, Math.min(bobY, player.y + player.height));
+    const dx = token.x - closestX;
+    const dy = bobY - closestY;
+
+    if (dx * dx + dy * dy <= token.radius * token.radius) {
+      token.collected = true;
+      score += 10;
+      spawnDust(token.x, bobY, 8, 120);
+      remaining -= 1;
+    }
+  }
+
+  // Respawn all tokens once the set is cleared
+  if (remaining === 0) {
+    for (const token of tokens) {
+      token.collected = false;
+    }
+  }
+}
+
 function update(dt) {
   bgOffset = (bgOffset + 120 * dt) % 64;
 
@@ -282,6 +326,7 @@ function update(dt) {
 
   updatePlatforms(dt);
   updatePlayer(dt);
+  updateTokens();
 }
 
 function drawBackground() {
@@ -418,11 +463,48 @@ function drawPlatforms() {
   }
 }
 
+function drawTokens() {
+  for (const token of tokens) {
+    if (token.collected) continue;
+    const bobY = token.y + Math.sin(platformTime * 3 + token.phase) * 5;
+    const pulse = 1 + Math.sin(platformTime * 5 + token.phase) * 0.12;
+
+    // Outer glow
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+    ctx.beginPath();
+    ctx.arc(token.x, bobY, token.radius * 1.65 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Token body
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(token.x, bobY, token.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner highlight
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(token.x - 3, bobY - 3, token.radius * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawHUD() {
+  if (gameState !== 'playing') return;
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(`Score: ${score}`, 20, 18);
+}
+
 function draw() {
   drawBackground();
   drawPlatforms();
+  drawTokens();
   drawDust();
   drawPlayer();
+  drawHUD();
 }
 
 function gameLoop(timestamp) {
