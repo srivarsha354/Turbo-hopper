@@ -28,14 +28,19 @@ const player = {
   speed: 340,
   facing: 1,
   gravity: 1900,
+  fallGravityMultiplier: 1.45,
   jumpForce: -680,
   maxJumps: 2,
   jumpsLeft: 2,
   onGround: true,
+  coyoteTimer: 0,
+  jumpBufferTimer: 0,
   animTime: 0,
   squashX: 1,
   squashY: 1,
 };
+
+const dustParticles = [];
 
 const keys = {
   left: false,
@@ -73,13 +78,41 @@ function startGame() {
   uiOverlay.classList.add('hidden');
 }
 
-function jump() {
-  if (gameState !== 'playing' || player.jumpsLeft <= 0) return;
+function spawnDust(x, y, count, spread = 90) {
+  for (let i = 0; i < count; i++) {
+    dustParticles.push({
+      x: x + (Math.random() - 0.5) * 20,
+      y: y - Math.random() * 4,
+      vx: (Math.random() - 0.5) * spread * 2,
+      vy: -20 - Math.random() * 60,
+      radius: 3 + Math.random() * 4,
+      life: 0.35 + Math.random() * 0.2,
+      maxLife: 0.55,
+    });
+  }
+}
+
+function executeJump() {
   player.vy = player.jumpForce;
   player.onGround = false;
+  player.coyoteTimer = 0;
+  player.jumpBufferTimer = 0;
   player.jumpsLeft -= 1;
-  player.squashX = 0.82;
-  player.squashY = 1.22;
+  player.squashX = 0.8;
+  player.squashY = 1.24;
+  spawnDust(player.x + player.width / 2, GROUND_Y, 5, 70);
+}
+
+function requestJump() {
+  if (gameState !== 'playing') return;
+  if (player.onGround || player.coyoteTimer > 0) {
+    player.jumpsLeft = player.maxJumps;
+    executeJump();
+  } else if (player.jumpsLeft > 0) {
+    executeJump();
+  } else {
+    player.jumpBufferTimer = 0.12;
+  }
 }
 
 startBtn.addEventListener('click', startGame);
@@ -96,9 +129,9 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowRight' || e.code === 'KeyD') {
       keys.right = true;
     }
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) {
       e.preventDefault();
-      jump();
+      requestJump();
     }
   }
 });
@@ -109,9 +142,15 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowRight' || e.code === 'KeyD') {
     keys.right = false;
   }
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    // Variable jump height: cut upward velocity when releasing jump early
+    if (player.vy < -180) {
+      player.vy *= 0.5;
+    }
+  }
 });
 canvas.addEventListener('pointerdown', () => {
-  if (gameState === 'playing') jump();
+  if (gameState === 'playing') requestJump();
 });
 
 let lastTime = 0;
@@ -127,18 +166,46 @@ function updatePlayer(dt) {
     }
     player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x + player.vx * dt));
 
-    player.vy += player.gravity * dt;
+    const activeGravity = player.vy > 0 ? player.gravity * player.fallGravityMultiplier : player.gravity;
+    player.vy += activeGravity * dt;
     player.y += player.vy * dt;
+
+    if (player.onGround) {
+      player.coyoteTimer = 0.1;
+    } else {
+      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+    player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
 
     if (player.y + player.height >= GROUND_Y) {
       if (!player.onGround) {
-        player.squashX = 1.2;
-        player.squashY = 0.82;
+        const impact = Math.min(1, player.vy / 900);
+        player.squashX = 1 + 0.32 * impact;
+        player.squashY = 1 - 0.28 * impact;
+        spawnDust(player.x + player.width / 2, GROUND_Y, Math.round(4 + impact * 6), 110);
       }
       player.y = GROUND_Y - player.height;
       player.vy = 0;
       player.onGround = true;
       player.jumpsLeft = player.maxJumps;
+
+      if (player.jumpBufferTimer > 0) {
+        executeJump();
+      }
+    } else {
+      player.onGround = false;
+    }
+  }
+
+  // Update landing/takeoff dust particles
+  for (let i = dustParticles.length - 1; i >= 0; i--) {
+    const p = dustParticles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 180 * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      dustParticles.splice(i, 1);
     }
   }
 
@@ -268,8 +335,19 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawDust() {
+  for (const p of dustParticles) {
+    const alpha = Math.max(0, p.life / p.maxLife) * 0.6;
+    ctx.fillStyle = `rgba(148, 163, 184, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function draw() {
   drawBackground();
+  drawDust();
   drawPlayer();
 }
 
