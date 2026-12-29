@@ -14,8 +14,10 @@ const GROUND_Y = GAME_HEIGHT - 80;
 let gameState = 'menu'; // 'menu' | 'playing' | 'levelComplete'
 let bgOffset = 0;
 let score = 0;
+let levelStartScore = 0;
 let currentLevel = 1;
 let levelGoal = 60;
+let levelTimer = 0;
 
 const clouds = [
   { x: 120, y: 90, r: 28, speed: 18 },
@@ -60,9 +62,9 @@ const platforms = [
 ];
 
 const hazards = [
-  { x: 290, y: GROUND_Y - 22, width: 34, height: 22 },
-  { x: 560, y: GROUND_Y - 22, width: 34, height: 22 },
-  { x: 790, y: GROUND_Y - 22, width: 34, height: 22 },
+  { baseX: 290, baseY: GROUND_Y - 22, x: 290, y: GROUND_Y - 22, width: 34, height: 22, dx: 0, speed: 0, phase: 0 },
+  { baseX: 560, baseY: GROUND_Y - 22, x: 560, y: GROUND_Y - 22, width: 34, height: 22, dx: 0, speed: 0, phase: 0 },
+  { baseX: 790, baseY: GROUND_Y - 22, x: 790, y: GROUND_Y - 22, width: 34, height: 22, dx: 0, speed: 0, phase: 0 },
 ];
 
 const tokens = [
@@ -107,8 +109,10 @@ resizeCanvas();
 function startGame() {
   if (gameState === 'playing') return;
   score = 0;
+  levelStartScore = 0;
   currentLevel = 1;
   levelGoal = 60;
+  levelTimer = 0;
   player.boostEnergy = 50;
   player.boostActive = false;
   for (const token of tokens) {
@@ -119,9 +123,34 @@ function startGame() {
   levelCompleteOverlay.classList.add('hidden');
 }
 
+function setupLevel2Layout() {
+  const layout = [
+    { baseX: 120, baseY: GROUND_Y - 115, baseWidth: 120, widthOsc: 22, dx: 70, dy: 0, speed: 1.5, phase: 0 },
+    { baseX: 330, baseY: GROUND_Y - 205, baseWidth: 115, widthOsc: 26, dx: 0, dy: 55, speed: 1.7, phase: 1.0 },
+    { baseX: 540, baseY: GROUND_Y - 275, baseWidth: 110, widthOsc: 24, dx: 85, dy: 25, speed: 1.4, phase: 2.1 },
+    { baseX: 740, baseY: GROUND_Y - 175, baseWidth: 115, widthOsc: 28, dx: 55, dy: 40, speed: 1.8, phase: 0.6 },
+    { baseX: 210, baseY: GROUND_Y - 310, baseWidth: 105, widthOsc: 20, dx: 65, dy: 0, speed: 1.6, phase: 3.0 },
+  ];
+  platforms.forEach((plat, i) => {
+    Object.assign(plat, layout[i], { x: layout[i].baseX, y: layout[i].baseY, width: layout[i].baseWidth, deltaX: 0, deltaY: 0 });
+  });
+
+  // Add challenging mid-air moving obstacles and extra ground hazards
+  hazards.length = 0;
+  hazards.push(
+    { baseX: 250, baseY: GROUND_Y - 24, x: 250, y: GROUND_Y - 24, width: 36, height: 24, dx: 0, speed: 0, phase: 0 },
+    { baseX: 470, baseY: GROUND_Y - 24, x: 470, y: GROUND_Y - 24, width: 36, height: 24, dx: 0, speed: 0, phase: 0 },
+    { baseX: 690, baseY: GROUND_Y - 24, x: 690, y: GROUND_Y - 24, width: 36, height: 24, dx: 0, speed: 0, phase: 0 },
+    { baseX: 430, baseY: GROUND_Y - 145, x: 430, y: GROUND_Y - 145, width: 32, height: 24, dx: 90, speed: 1.9, phase: 0.5 },
+    { baseX: 660, baseY: GROUND_Y - 235, x: 660, y: GROUND_Y - 235, width: 32, height: 24, dx: 75, speed: 2.1, phase: 2.0 }
+  );
+}
+
 function nextLevel() {
   currentLevel += 1;
+  levelStartScore = score;
   levelGoal = score + 60 * currentLevel;
+  levelTimer = 45;
   player.x = 60;
   player.y = GROUND_Y - player.height;
   player.vx = 0;
@@ -130,22 +159,13 @@ function nextLevel() {
   player.standingPlatform = null;
   player.boostActive = false;
 
-  // Harder level: faster platforms and shifting geometry (expanding/contracting widths)
-  for (const plat of platforms) {
-    plat.speed *= 1.5;
-    plat.dx *= 1.25;
-    plat.dy *= 1.25;
-    plat.widthOsc = Math.min(40, 20 + currentLevel * 6);
-  }
-
-  // Add an extra ground hazard on harder levels
-  if (hazards.length < 6) {
-    hazards.push({
-      x: 190 + hazards.length * 140,
-      y: GROUND_Y - 26,
-      width: 38,
-      height: 26,
-    });
+  if (currentLevel === 2) {
+    setupLevel2Layout();
+  } else {
+    for (const plat of platforms) {
+      plat.speed *= 1.2;
+      plat.widthOsc = Math.min(40, plat.widthOsc + 4);
+    }
   }
 
   for (const token of tokens) {
@@ -417,6 +437,14 @@ function checkHazards() {
   }
 }
 
+function updateHazards() {
+  for (const h of hazards) {
+    if (h.dx > 0) {
+      h.x = h.baseX + Math.sin(platformTime * h.speed + h.phase) * h.dx;
+    }
+  }
+}
+
 function update(dt) {
   bgOffset = (bgOffset + 120 * dt) % 64;
 
@@ -427,7 +455,26 @@ function update(dt) {
     }
   }
 
+  if (gameState === 'playing' && currentLevel >= 2) {
+    levelTimer -= dt;
+    if (levelTimer <= 0) {
+      levelTimer = 45;
+      score = levelStartScore;
+      player.x = 60;
+      player.y = GROUND_Y - player.height;
+      player.vx = 0;
+      player.vy = 0;
+      player.onGround = true;
+      player.standingPlatform = null;
+      player.boostActive = false;
+      for (const token of tokens) {
+        token.collected = false;
+      }
+    }
+  }
+
   updatePlatforms(dt);
+  updateHazards();
   updatePlayer(dt);
   updateTokens();
   checkHazards();
@@ -610,6 +657,14 @@ function drawHUD() {
   ctx.fillStyle = '#94a3b8';
   ctx.font = '14px system-ui, -apple-system, sans-serif';
   ctx.fillText(`Level ${currentLevel} — Objective: Reach ${levelGoal} pts`, 20, 46);
+
+  if (currentLevel >= 2) {
+    const secs = Math.max(0, Math.ceil(levelTimer));
+    ctx.fillStyle = secs <= 10 ? '#f87171' : '#f8fafc';
+    ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Time: ${secs}s`, GAME_WIDTH / 2, 18);
+  }
 
   // Boost meter (top-right)
   const barW = 160;
