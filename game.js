@@ -31,6 +31,45 @@ let currentLevel = 1;
 let levelGoal = 60;
 let levelTimer = 0;
 
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+
+function playTone(freq, endFreq, duration, type = 'sine', volume = 0.12) {
+  if (!AudioCtx) return;
+  if (!audioCtx) audioCtx = new AudioCtx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), audioCtx.currentTime + duration);
+
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+const sfx = {
+  jump: () => playTone(260, 540, 0.14, 'sine', 0.12),
+  land: () => playTone(120, 55, 0.08, 'triangle', 0.08),
+  token: () => {
+    playTone(587, 880, 0.1, 'sine', 0.12);
+    setTimeout(() => playTone(880, 1174, 0.12, 'sine', 0.1), 55);
+  },
+  boost: () => playTone(220, 760, 0.22, 'sawtooth', 0.08),
+  hit: () => playTone(240, 70, 0.28, 'sawtooth', 0.14),
+  win: () => {
+    playTone(523, 659, 0.12, 'sine', 0.12);
+    setTimeout(() => playTone(659, 784, 0.12, 'sine', 0.12), 90);
+    setTimeout(() => playTone(784, 1046, 0.2, 'sine', 0.14), 180);
+  },
+};
+
 const clouds = [
   { x: 120, y: 90, r: 28, speed: 18 },
   { x: 380, y: 65, r: 36, speed: 12 },
@@ -253,6 +292,7 @@ btnBoost.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (gameState === 'playing' && !player.boostActive && player.boostEnergy >= 30) {
     player.boostActive = true;
+    sfx.boost();
   }
 });
 
@@ -281,6 +321,7 @@ function executeJump() {
   player.jumpsLeft -= 1;
   player.squashX = 0.8;
   player.squashY = 1.24;
+  sfx.jump();
   spawnDust(player.x + player.width / 2, player.y + player.height, 5, 70);
 }
 
@@ -317,6 +358,7 @@ window.addEventListener('keydown', (e) => {
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') && !e.repeat) {
       if (!player.boostActive && player.boostEnergy >= 30) {
         player.boostActive = true;
+        sfx.boost();
       }
     }
   }
@@ -408,6 +450,7 @@ function updatePlayer(dt) {
         const impact = Math.min(1, player.vy / 900);
         player.squashX = 1 + 0.32 * impact;
         player.squashY = 1 - 0.28 * impact;
+        if (impact > 0.25) sfx.land();
         spawnDust(player.x + player.width / 2, landedY, Math.round(4 + impact * 6), 110);
       }
       player.y = landedY - player.height;
@@ -475,6 +518,7 @@ function updateTokens() {
       token.collected = true;
       score += 10;
       player.boostEnergy = Math.min(100, player.boostEnergy + 25);
+      sfx.token();
       spawnDust(token.x, bobY, 8, 120);
       remaining -= 1;
     }
@@ -490,6 +534,7 @@ function updateTokens() {
   // Check level objective completion
   if (score >= levelGoal) {
     touchControls.classList.add('hidden');
+    sfx.win();
     if (currentLevel >= MAX_LEVEL) {
       gameState = 'victory';
       victoryMessage.textContent = `You cleared all ${MAX_LEVEL} levels with ${score} points!`;
@@ -506,6 +551,7 @@ function triggerGameOver(reason) {
   gameState = 'gameover';
   keys.left = false;
   keys.right = false;
+  sfx.hit();
   touchControls.classList.add('hidden');
   gameoverMessage.textContent = `${reason} Final Score: ${score}`;
   gameoverOverlay.classList.remove('hidden');
