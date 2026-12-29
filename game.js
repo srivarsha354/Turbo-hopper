@@ -196,20 +196,22 @@ function updatePlayer(dt) {
     let landedY = null;
     let landedPlatform = null;
 
-    // Check one-way platform landings when falling
+    // Check one-way platform landings when falling or standing
     if (player.vy >= 0) {
       const newBottom = player.y + player.height;
       for (const plat of platforms) {
-        const horizOverlap = player.x + player.width > plat.x + 4 && player.x < plat.x + plat.width - 4;
-        if (horizOverlap && prevBottom <= plat.y + Math.max(6, Math.abs(plat.deltaY) + 4) && newBottom >= plat.y) {
-          landedY = plat.y;
-          landedPlatform = plat;
-          break;
+        const horizOverlap = player.x + player.width > plat.x && player.x < plat.x + plat.width;
+        const platPrevY = plat.y - plat.deltaY;
+        if (horizOverlap && prevBottom <= platPrevY + 2 && newBottom >= plat.y) {
+          if (landedY === null || plat.y < landedY) {
+            landedY = plat.y;
+            landedPlatform = plat;
+          }
         }
       }
     }
 
-    // Check ground landing
+    // Check ground landing (always takes precedence if below ground)
     if (player.y + player.height >= GROUND_Y) {
       landedY = GROUND_Y;
       landedPlatform = null;
