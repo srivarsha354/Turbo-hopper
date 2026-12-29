@@ -47,11 +47,17 @@ const player = {
 const dustParticles = [];
 
 const platforms = [
-  { baseX: 110, baseY: GROUND_Y - 105, x: 110, y: GROUND_Y - 105, width: 150, height: 14, dx: 60, dy: 0, speed: 1.6, phase: 0, deltaX: 0, deltaY: 0 },
-  { baseX: 340, baseY: GROUND_Y - 185, x: 340, y: GROUND_Y - 185, width: 170, height: 14, dx: 0, dy: 45, speed: 1.8, phase: 1.2, deltaX: 0, deltaY: 0 },
-  { baseX: 590, baseY: GROUND_Y - 135, x: 590, y: GROUND_Y - 135, width: 150, height: 14, dx: 75, dy: 25, speed: 1.4, phase: 2.4, deltaX: 0, deltaY: 0 },
-  { baseX: 760, baseY: GROUND_Y - 245, x: 760, y: GROUND_Y - 245, width: 140, height: 14, dx: 45, dy: 0, speed: 2.0, phase: 0.7, deltaX: 0, deltaY: 0 },
-  { baseX: 130, baseY: GROUND_Y - 270, x: 130, y: GROUND_Y - 270, width: 130, height: 14, dx: 0, dy: 40, speed: 1.5, phase: 3.1, deltaX: 0, deltaY: 0 },
+  { baseX: 110, baseY: GROUND_Y - 105, x: 110, y: GROUND_Y - 105, width: 150, height: 14, dx: 50, dy: 0, speed: 0.8, phase: 0, deltaX: 0, deltaY: 0 },
+  { baseX: 340, baseY: GROUND_Y - 185, x: 340, y: GROUND_Y - 185, width: 170, height: 14, dx: 0, dy: 35, speed: 0.9, phase: 1.2, deltaX: 0, deltaY: 0 },
+  { baseX: 590, baseY: GROUND_Y - 135, x: 590, y: GROUND_Y - 135, width: 150, height: 14, dx: 60, dy: 20, speed: 0.7, phase: 2.4, deltaX: 0, deltaY: 0 },
+  { baseX: 760, baseY: GROUND_Y - 245, x: 760, y: GROUND_Y - 245, width: 140, height: 14, dx: 40, dy: 0, speed: 1.0, phase: 0.7, deltaX: 0, deltaY: 0 },
+  { baseX: 130, baseY: GROUND_Y - 270, x: 130, y: GROUND_Y - 270, width: 130, height: 14, dx: 0, dy: 30, speed: 0.75, phase: 3.1, deltaX: 0, deltaY: 0 },
+];
+
+const hazards = [
+  { x: 290, y: GROUND_Y - 22, width: 34, height: 22 },
+  { x: 560, y: GROUND_Y - 22, width: 34, height: 22 },
+  { x: 790, y: GROUND_Y - 22, width: 34, height: 22 },
 ];
 
 const tokens = [
@@ -334,6 +340,29 @@ function updateTokens() {
   }
 }
 
+function checkHazards() {
+  if (gameState !== 'playing') return;
+  const pad = 4;
+  for (const h of hazards) {
+    const hit =
+      player.x + player.width - pad > h.x + pad &&
+      player.x + pad < h.x + h.width - pad &&
+      player.y + player.height - pad > h.y + pad &&
+      player.y + pad < h.y + h.height;
+    if (hit) {
+      spawnDust(player.x + player.width / 2, player.y + player.height / 2, 10, 140);
+      player.x = 60;
+      player.y = GROUND_Y - player.height;
+      player.vx = 0;
+      player.vy = 0;
+      player.onGround = true;
+      player.standingPlatform = null;
+      player.boostActive = false;
+      break;
+    }
+  }
+}
+
 function update(dt) {
   bgOffset = (bgOffset + 120 * dt) % 64;
 
@@ -347,6 +376,7 @@ function update(dt) {
   updatePlatforms(dt);
   updatePlayer(dt);
   updateTokens();
+  checkHazards();
 }
 
 function drawBackground() {
@@ -555,9 +585,30 @@ function drawHUD() {
   ctx.fillText(label, GAME_WIDTH - 20, barY + barH + 6);
 }
 
+function drawHazards() {
+  for (const h of hazards) {
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.y + h.height);
+    ctx.lineTo(h.x + h.width / 2, h.y);
+    ctx.lineTo(h.x + h.width, h.y + h.height);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fca5a5';
+    ctx.beginPath();
+    ctx.moveTo(h.x + h.width * 0.25, h.y + h.height);
+    ctx.lineTo(h.x + h.width / 2, h.y + 6);
+    ctx.lineTo(h.x + h.width * 0.75, h.y + h.height);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 function draw() {
   drawBackground();
   drawPlatforms();
+  drawHazards();
   drawTokens();
   drawDust();
   drawPlayer();
